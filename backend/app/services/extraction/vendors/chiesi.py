@@ -8,18 +8,22 @@ Regole: REGOLE_CHIESI.md
 import re
 from typing import Dict, List
 
-from ....utils import parse_date, normalize_aic, format_piva
+from ....utils import parse_date, normalize_aic, format_piva, parse_float
 
+
+# Prezzo e totale riga possono avere il punto delle migliaia ("1.184,40"):
+# con [\d,]+ la riga non corrispondeva e veniva scartata in silenzio
+# (ordine O-482080: 8 righe nel PDF, 6 estratte).
 
 # Pattern compilato per righe prodotto CHIESI (con AIC 9 cifre)
 CHIESI_ROW_PATTERN = re.compile(
-    r'^(\d{9})\s+(\S+)\s+(.+?)\s+(\d{2}/\d{2}/\d{4})\s+(\d+)\s+(\d+)\s+([\d,]+)%?\s+([\d,]+)\s+([\d,]+)\s*$'
+    r'^(\d{9})\s+(\S+)\s+(.+?)\s+(\d{2}/\d{2}/\d{4})\s+(\d+)\s+(\d+)\s+([\d,]+)%?\s+([\d.,]+)\s+([\d.,]+)\s*$'
 )
 
 # Pattern per righe espositore CHIESI (senza AIC, solo codice interno)
 # Es: "0500015913 BREXIADVANCE ESPO BANCO 2025  12/03/2026  1  0  0,00%  0,00  0,00"
 CHIESI_EXPO_PATTERN = re.compile(
-    r'^(\d{10})\s+(.+?)\s+(\d{2}/\d{2}/\d{4})\s+(\d+)\s+(\d+)\s+([\d,]+)%?\s+([\d,]+)\s+([\d,]+)\s*$'
+    r'^(\d{10})\s+(.+?)\s+(\d{2}/\d{2}/\d{4})\s+(\d+)\s+(\d+)\s+([\d,]+)%?\s+([\d.,]+)\s+([\d.,]+)\s*$'
 )
 
 
@@ -98,8 +102,8 @@ def extract_chiesi(text: str, lines: List[str], pdf_path: str = None) -> List[Di
             data_consegna = parse_date(m.group(4))
             q_venduta = int(m.group(5))
             q_omaggio = int(m.group(6))  # Q.TA' S.M. = Omaggio
-            sconto1 = float(m.group(7).replace(',', '.'))
-            prezzo_netto = float(m.group(8).replace(',', '.'))
+            sconto1 = parse_float(m.group(7))
+            prezzo_netto = parse_float(m.group(8))
 
             aic_norm, aic_orig, is_esp, is_child = normalize_aic(codice_aic, descrizione)
 
@@ -134,7 +138,7 @@ def extract_chiesi(text: str, lines: List[str], pdf_path: str = None) -> List[Di
             data_consegna = parse_date(m.group(3))
             q_venduta = int(m.group(4))
             q_omaggio = int(m.group(5))
-            sconto1 = float(m.group(6).replace(',', '.'))
+            sconto1 = parse_float(m.group(6))
 
             # CHIESI: espositori SEMPRE come omaggi (prezzo 0).
             # Quantita' venduta -> omaggio. Se entrambe 0, default 1.
